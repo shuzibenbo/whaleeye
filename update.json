@@ -1,12 +1,12 @@
 {
-  "versionCode": 12,
-  "versionName": "0.9.1",
-  "apkUrl": "https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.1/whaleeye-0.9.1-arm64.apk",
+  "versionCode": 13,
+  "versionName": "0.9.2b",
+  "apkUrl": "https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.2b/whaleeye-0.9.2b-arm64.apk",
   "mirrors": [
-    "https://ghproxy.net/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.1/whaleeye-0.9.1-arm64.apk",
-    "https://ghfast.top/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.1/whaleeye-0.9.1-arm64.apk"
+    "https://ghproxy.net/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.2b/whaleeye-0.9.2b-arm64.apk",
+    "https://ghfast.top/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.2b/whaleeye-0.9.2b-arm64.apk"
   ],
-  "sha256": "11973ed0b5e6142b930919d6d343489550ba7e6b423425d4ce9b1ad2634b58bf",
-  "changelog": "0.9.1：更新检查改为取所有源中版本号最高者（免疫 CDN 旧缓存）；新增 releases/latest 源；补全关于页与声明双语",
-  "minSdk": 29
+  "sha256": "07ee08afc555c19d0c46f29aa4374387ccf3d9861269572908132ea6bdfe1246",
+  "changelog": "0.9.2b: 界面减法（删除重复大标题）、页签可左右滑动且可置于底部、统一悬浮窗（帧率/网速/信号，可拖拽可恢复默认）、支持 Android 7.0+、中英翻译补全",
+  "minSdk": 24
 }
