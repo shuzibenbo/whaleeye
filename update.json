@@ -1,12 +1,12 @@
 {
-  "versionCode": 13,
-  "versionName": "0.9.2b",
-  "apkUrl": "https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.2b/whaleeye-0.9.2b-arm64.apk",
+  "versionCode": 14,
+  "versionName": "0.9.3",
+  "apkUrl": "https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.3/whaleeye-0.9.3-arm64.apk",
   "mirrors": [
-    "https://ghproxy.net/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.2b/whaleeye-0.9.2b-arm64.apk",
-    "https://ghfast.top/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.2b/whaleeye-0.9.2b-arm64.apk"
+    "https://ghproxy.net/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.3/whaleeye-0.9.3-arm64.apk",
+    "https://ghfast.top/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.3/whaleeye-0.9.3-arm64.apk"
   ],
-  "sha256": "07ee08afc555c19d0c46f29aa4374387ccf3d9861269572908132ea6bdfe1246",
-  "changelog": "0.9.2b: 界面减法（删除重复大标题）、页签可左右滑动且可置于底部、统一悬浮窗（帧率/网速/信号，可拖拽可恢复默认）、支持 Android 7.0+、中英翻译补全",
+  "sha256": "dbc58a26183ca42a15e1506e6ebf0a911acbc41e1825dbcb7afd537e9a0f3339",
+  "changelog": "0.9.3: 新增终端页（Shizuku 授权后可用 adb shell 级命令，未授权也能跑基础命令）、设置页新增 Shizuku 授权入口、新增毛玻璃主题（默认关闭）、中英文案迁移到 strings.xml",
   "minSdk": 24
 }
