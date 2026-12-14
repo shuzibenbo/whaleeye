@@ -1,12 +1,12 @@
 {
-  "versionCode": 15,
-  "versionName": "0.9.4",
-  "apkUrl": "https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.4/whaleeye-0.9.4-arm64.apk",
+  "versionCode": 16,
+  "versionName": "0.9.5",
+  "apkUrl": "https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.5/whaleeye-0.9.5-arm64.apk",
   "mirrors": [
-    "https://ghproxy.net/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.4/whaleeye-0.9.4-arm64.apk",
-    "https://ghfast.top/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.4/whaleeye-0.9.4-arm64.apk"
+    "https://ghproxy.net/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.5/whaleeye-0.9.5-arm64.apk",
+    "https://ghfast.top/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.5/whaleeye-0.9.5-arm64.apk"
   ],
-  "sha256": "e1a684c0f4e77c0091a3ac6d61c71475bd27f6887f311903bdb03f668187931d",
-  "changelog": "0.9.4: 修复悬浮窗锁定后挡手（现可点击穿透）、毛玻璃切换后立即刷新、终端错误与超时反馈（ping 不再卡 Running）、Shizuku 状态实时刷新、终端页签高亮修正、快捷指令增删改、毛玻璃覆盖页签与终端键、P3 WiFi 页翻译补全、新增日志导出与清空",
+  "sha256": "880eb3ff4e35f8bcaddae22fe54c9f19250e82ec9ad1878ae98ac8fc3190507e",
+  "changelog": "0.9.5: 新UI（Haze 真模糊玻璃：页签/卡片/终端按钮，16dp 圆角、毛玻璃动画）、双色色卡 6 套（默认 米白+棕褐）、自定义壁纸、终端独立胶囊、透明主题/haze 模糊独立开关、光环触感反馈（仅线性马达）",
   "minSdk": 24
 }
