@@ -1,12 +1,12 @@
 {
-  "versionCode": 14,
-  "versionName": "0.9.3",
-  "apkUrl": "https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.3/whaleeye-0.9.3-arm64.apk",
+  "versionCode": 15,
+  "versionName": "0.9.4",
+  "apkUrl": "https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.4/whaleeye-0.9.4-arm64.apk",
   "mirrors": [
-    "https://ghproxy.net/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.3/whaleeye-0.9.3-arm64.apk",
-    "https://ghfast.top/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.3/whaleeye-0.9.3-arm64.apk"
+    "https://ghproxy.net/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.4/whaleeye-0.9.4-arm64.apk",
+    "https://ghfast.top/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.4/whaleeye-0.9.4-arm64.apk"
   ],
-  "sha256": "dbc58a26183ca42a15e1506e6ebf0a911acbc41e1825dbcb7afd537e9a0f3339",
-  "changelog": "0.9.3: 新增终端页（Shizuku 授权后可用 adb shell 级命令，未授权也能跑基础命令）、设置页新增 Shizuku 授权入口、新增毛玻璃主题（默认关闭）、中英文案迁移到 strings.xml",
+  "sha256": "e1a684c0f4e77c0091a3ac6d61c71475bd27f6887f311903bdb03f668187931d",
+  "changelog": "0.9.4: 修复悬浮窗锁定后挡手（现可点击穿透）、毛玻璃切换后立即刷新、终端错误与超时反馈（ping 不再卡 Running）、Shizuku 状态实时刷新、终端页签高亮修正、快捷指令增删改、毛玻璃覆盖页签与终端键、P3 WiFi 页翻译补全、新增日志导出与清空",
   "minSdk": 24
 }
