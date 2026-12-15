@@ -16,22 +16,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dafeiyu.whaleeye.info.InfoGroup
 import com.dafeiyu.whaleeye.info.InfoItem
+import com.dafeiyu.whaleeye.overlay.OverlayManager
 import com.dafeiyu.whaleeye.speed.SpeedResult
 import com.dafeiyu.whaleeye.speed.SpeedTestEngine
 import kotlinx.coroutines.Job
@@ -39,19 +43,21 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 private val SpCard = Color(0xFF141A2C)
-private val SpText = Color(0xFFE6ECFA)
 private val SpDim = Color(0xFF7C87A0)
-private val SpAccent = Color(0xFF4ADE80)
 
 @Composable
 fun SpeedScreen() {
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    var overlayOn by remember { mutableStateOf(OverlayManager.isShowing()) }
     var running by remember { mutableStateOf(false) }
     var phase by remember { mutableStateOf(Lang.s("准备就绪", "Ready")) }
     var mbps by remember { mutableFloatStateOf(0f) }
     var progress by remember { mutableFloatStateOf(0f) }
     var result by remember { mutableStateOf<SpeedResult?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
+    val downSamples = remember { mutableStateListOf<Float>() }
+    val upSamples = remember { mutableStateListOf<Float>() }
 
     fun start() {
         if (running) {
@@ -64,6 +70,8 @@ fun SpeedScreen() {
         result = null
         mbps = 0f
         progress = 0f
+        downSamples.clear()
+        upSamples.clear()
         job = scope.launch {
             try {
                 phase = Lang.s("① 测量延迟…", "1/3 Measuring latency...")
@@ -72,14 +80,20 @@ fun SpeedScreen() {
 
                 phase = Lang.s("② 下载测试（最多 10 MB / 20 秒）…", "2/3 Download (max 10 MB / 20 s)...")
                 val downPair = SpeedTestEngine.download(10L * 1024 * 1024) { s, p ->
-                    mbps = s.toFloat()
-                    progress = 0.15f + p * 0.5f
+                    scope.launch {
+                        mbps = s.toFloat()
+                        downSamples.add(s.toFloat())
+                        progress = 0.15f + p * 0.5f
+                    }
                 }
 
                 phase = Lang.s("③ 上传测试（最多 4 MB / 15 秒）…", "3/3 Upload (max 4 MB / 15 s)...")
                 val upPair = SpeedTestEngine.upload(4 * 1024 * 1024) { s, p ->
-                    mbps = s.toFloat()
-                    progress = 0.65f + p * 0.35f
+                    scope.launch {
+                        mbps = s.toFloat()
+                        upSamples.add(s.toFloat())
+                        progress = 0.65f + p * 0.35f
+                    }
                 }
 
                 result = SpeedResult(
@@ -110,7 +124,7 @@ fun SpeedScreen() {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(SpCard, RoundedCornerShape(18.dp))
+                    .cardBg(RoundedCornerShape(18.dp))
                     .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -120,24 +134,24 @@ fun SpeedScreen() {
                         String.format(Locale.US, "%.1f", mbps),
                         fontSize = 52.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (running) SpAccent else SpText
+                        color = if (running) accentColor() else textMain()
                     )
                     Text(" Mbps", fontSize = 14.sp, color = SpDim, modifier = Modifier.padding(bottom = 10.dp))
                 }
                 LinearProgressIndicator(
                     progress = { progress },
                     modifier = Modifier.fillMaxWidth().height(6.dp).padding(top = 12.dp),
-                    color = SpAccent,
+                    color = accentColor(),
                     trackColor = Color(0x22FFFFFF)
                 )
                 Button(
-                    onClick = { start() },
+                    onClick = { Haptics.tap(); start() },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (running) Color(0xFF3A3F55) else SpAccent
+                        containerColor = if (running) Color(0xFF3A3F55) else accentColor()
                     ),
                     modifier = Modifier.padding(top = 16.dp)
                 ) {
-                    Text(if (running) Lang.s("停止", "Stop") else Lang.s("开始测速", "Start"), fontSize = 14.sp, color = Color(0xFF12142A))
+                    Text(if (running) Lang.s("停止", "Stop") else Lang.s("开始测速", "Start"), fontSize = 14.sp, color = onAccent())
                 }
                 Text(
                     Lang.s("一次最多消耗 14 MB 流量（下载 10 + 上传 4），慢网会在时限内提前结束", "Uses up to 14 MB (10 down + 4 up); slow networks end early."),
@@ -162,6 +176,56 @@ fun SpeedScreen() {
                     rows += InfoItem("提示", "达到时间上限，按已传输量估算")
                 }
                 InfoCard(rows)
+            }
+        }
+        if (downSamples.isNotEmpty() || upSamples.isNotEmpty()) {
+            item { GroupTitle(Lang.s("速度曲线", "Speed curve")) }
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .cardBg(RoundedCornerShape(16.dp))
+                        .padding(16.dp)
+                ) {
+                    if (downSamples.isNotEmpty()) {
+                        Text(Lang.s("下载 (Mbps)", "Download (Mbps)"), fontSize = 11.sp, color = textDim())
+                        Sparkline(downSamples.toList(), accentColor(), heightDp = 64, unit = " Mbps", labelColor = textDim(), modifier = Modifier.padding(top = 4.dp))
+                    }
+                    if (upSamples.isNotEmpty()) {
+                        Text(Lang.s("上传 (Mbps)", "Upload (Mbps)"), fontSize = 11.sp, color = textDim(), modifier = Modifier.padding(top = 12.dp))
+                        Sparkline(upSamples.toList(), accentState.secondary, heightDp = 64, unit = " Mbps", labelColor = textDim(), modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+            }
+        }
+        item { GroupTitle(Lang.s("\u60ac\u6d6e\u7a97", "Overlay")) }
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .cardBg(RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    Lang.s("\u5b9e\u65f6\u7f51\u901f\u60ac\u6d6e\u7a97", "Live speed overlay"),
+                    fontSize = 13.sp,
+                    color = Color(0xFFE6ECFA)
+                )
+                Switch(colors = whaleSwitchColors(), 
+                    checked = overlayOn,
+                    onCheckedChange = { on ->
+                        if (on) {
+                            if (OverlayManager.canDraw(ctx)) {
+                                if (OverlayManager.show(ctx)) overlayOn = true
+                            }
+                        } else {
+                            OverlayManager.hide(ctx)
+                            overlayOn = false
+                        }
+                    }
+                )
             }
         }
         item {

@@ -1,17 +1,284 @@
 package com.dafeiyu.whaleeye
 
+import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.util.Locale
 
-/** 极简双语：不依赖系统 locale，用户可在设置页手动切换，切换即重组。 */
+/**
+ * 多语言：文案取自 res/values 与 res/values-en，
+ * 由本 App 自己的 Locale 覆盖决定用哪份（不依赖系统语言）。
+ */
 object Lang {
 
     var english by mutableStateOf(false)
+        private set
 
-    fun s(zh: String, en: String): String = if (english) en else zh
+    private var appCtx: Context? = null
+
+    fun init(context: Context) {
+        appCtx = context.applicationContext
+        english = Prefs.english(context)
+    }
+
+    fun setEnglish(context: Context, v: Boolean) {
+        english = v
+        Prefs.setEnglish(context, v)
+    }
+
+    private fun resolve(zh: String, en: String): String {
+        val id = KEY_MAP[zh]
+        val c = appCtx
+        if (id == null || c == null) return if (english) en else zh
+        return try {
+            val cfg = Configuration(c.resources.configuration)
+            cfg.setLocale(if (english) Locale.ENGLISH else Locale.SIMPLIFIED_CHINESE)
+            c.createConfigurationContext(cfg).getString(id)
+        } catch (t: Throwable) {
+            if (english) en else zh
+        }
+    }
+
+    fun s(zh: String, en: String): String = resolve(zh, en)
+
+    fun label(zh: String): String = resolve(zh, LABELS[zh] ?: zh)
+
+    private val KEY_MAP: Map<String, Int> = mapOf(
+        "是" to R.string.t_yes,
+        "否" to R.string.t_no,
+        "强" to R.string.t_strong,
+        "中" to R.string.t_medium,
+        "弱" to R.string.t_weak,
+        "系统" to R.string.t_system,
+        "设备与芯片" to R.string.t_device_chip,
+        "内存" to R.string.t_memory,
+        "存储" to R.string.t_storage,
+        "屏幕" to R.string.t_display,
+        "电池" to R.string.t_battery,
+        "传感器" to R.string.t_sensors,
+        "%.2f 英寸" to R.string.t_2f_in,
+        "另有 " to R.string.t_another,
+        " 个未列出" to R.string.t_not_listed,
+        "良好" to R.string.t_good,
+        "过热" to R.string.t_overheat,
+        "已损坏" to R.string.t_damaged,
+        "过压" to R.string.t_overvoltage,
+        "过冷" to R.string.t_too_cold,
+        "未知故障" to R.string.t_unknown_fault,
+        "未知" to R.string.t_unknown,
+        "充电中" to R.string.t_charging,
+        "放电中" to R.string.t_discharging,
+        "已充满" to R.string.t_full,
+        "未充电" to R.string.t_not_charging,
+        "系统限制" to R.string.t_system_limited,
+        "当前网络" to R.string.t_current_network,
+        "系统未提供网络服务" to R.string.t_no_network_service,
+        "VPN 隧道" to R.string.t_vpn_tunnel,
+        "物理网卡" to R.string.t_physical_nic,
+        "无网络连接" to R.string.t_no_connection,
+        "否（不计流量）" to R.string.t_no_unmetered,
+        "已通过" to R.string.t_passed,
+        "未启用" to R.string.t_disabled,
+        "开启 VPN 后这里会显示隧道详情" to R.string.t_tunnel_details_appear_after_vpn_is_on,
+        "已启用" to R.string.t_enabled,
+        "全部走 VPN（全局）" to R.string.t_all_via_vpn_global,
+        "分流模式（部分走 VPN）" to R.string.t_split_partial_vpn,
+        "系统未公开" to R.string.t_not_exposed_by_system,
+        "读取受限" to R.string.t_restricted,
+        "没有可用网卡" to R.string.t_no_nic_available,
+        "蜂窝" to R.string.t_cellular,
+        "以太网" to R.string.t_ethernet,
+        "蓝牙" to R.string.t_bluetooth,
+        "当前 WiFi" to R.string.t_current_wifi,
+        "已开启，未连接到 SSID" to R.string.t_on_not_connected,
+        "WiFi 已关闭" to R.string.t_wifi_off,
+        "  信道 " to R.string.t_ch,
+        "（隐藏网络）" to R.string.t_hidden,
+        "（需要位置权限）" to R.string.t_needs_location,
+        "企业级" to R.string.t_enterprise,
+        "开放" to R.string.t_open,
+        "WPA2/WPA3 混合" to R.string.t_wpa2_wpa3_mixed,
+        "WPA3 企业" to R.string.t_wpa3_enterprise,
+        "WPA2 企业" to R.string.t_wpa2_enterprise,
+        "类型 " to R.string.t_type,
+        "极强" to R.string.t_excellent,
+        "极弱" to R.string.t_very_weak,
+        "P1 · 设备信息" to R.string.t_p1_device,
+        "P2 · 网络与 IP" to R.string.t_p2_network_ip,
+        "P3 · WiFi 全景" to R.string.t_p3_wifi,
+        "P4 · 网络测速" to R.string.t_p4_speed_test,
+        "P5 · 帧率" to R.string.t_p5_frame_rate,
+        "P6 · 设置与更新" to R.string.t_p6_settings,
+        "公网出口" to R.string.t_public_egress,
+        "未获取到" to R.string.t_not_obtained,
+        "查询中…" to R.string.t_querying,
+        "经 VPN 出口" to R.string.t_via_vpn_egress,
+        "直连（本应用未走 VPN）" to R.string.t_direct_app_not_on_vpn,
+        "未声明" to R.string.t_not_specified,
+        "鲸眼 WhaleEye" to R.string.t_whaleeye,
+        "当前版本" to R.string.t_version,
+        "版本" to R.string.t_version_2,
+        "最低要求" to R.string.t_min_requirement,
+        "更新说明" to R.string.t_changelog,
+        "公网 IPv4" to R.string.t_public_ipv4,
+        "公网 IPv6" to R.string.t_public_ipv6,
+        "归属地" to R.string.t_location,
+        "查询源" to R.string.t_sources,
+        "查询路径" to R.string.t_route,
+        "下载" to R.string.t_download,
+        "上传" to R.string.t_upload,
+        "延迟 平均" to R.string.t_latency_avg,
+        "延迟 最低" to R.string.t_latency_min,
+        "抖动" to R.string.t_jitter,
+        "失败次数" to R.string.t_failures,
+        "提示" to R.string.t_note,
+        "状态" to R.string.t_status,
+        "频段" to R.string.t_band,
+        "频率" to R.string.t_frequency,
+        "信号强度" to R.string.t_signal,
+        "当前速率" to R.string.t_link_speed,
+        "协商上限" to R.string.t_max_link,
+        "WiFi 标准" to R.string.t_wifi_standard,
+        "安全类型" to R.string.t_security,
+        "网络 ID" to R.string.t_network_id,
+        "隐藏网络" to R.string.t_hidden_2,
+        "读取失败" to R.string.t_read_failed,
+        "类型" to R.string.t_type_2,
+        "接口" to R.string.t_interface,
+        "可上网" to R.string.t_internet,
+        "计费网络" to R.string.t_metered,
+        "联网验证" to R.string.t_validated,
+        "本机 IP" to R.string.t_local_ip,
+        "子网掩码" to R.string.t_subnet,
+        "网关" to R.string.t_gateway,
+        "链路估算" to R.string.t_link_estimate,
+        "说明" to R.string.t_note_2,
+        "隧道接口" to R.string.t_tunnel_iface,
+        "隧道 IP" to R.string.t_tunnel_ip,
+        "隧道 DNS" to R.string.t_tunnel_dns,
+        "流量走向" to R.string.t_routing,
+        "VPN 网关" to R.string.t_vpn_gateway,
+        "路由条数" to R.string.t_routes,
+        "底层网络" to R.string.t_underlay,
+        "VPN 应用" to R.string.t_vpn_app,
+        "Android 版本" to R.string.t_android,
+        "SDK 级别" to R.string.t_sdk_level,
+        "安全补丁" to R.string.t_security_patch,
+        "内核版本" to R.string.t_kernel,
+        "系统版本号" to R.string.t_build,
+        "系统 ROM" to R.string.t_system_rom,
+        "构建类型" to R.string.t_build_type,
+        "型号" to R.string.t_model,
+        "品牌" to R.string.t_brand,
+        "厂商" to R.string.t_manufacturer,
+        "设备代号" to R.string.t_device,
+        "主板" to R.string.t_board,
+        "硬件" to R.string.t_hardware,
+        "SoC 型号" to R.string.t_soc,
+        "SoC 厂商" to R.string.t_soc_vendor,
+        "CPU 核心" to R.string.t_cpu_cores,
+        "CPU 频率" to R.string.t_cpu_freq,
+        "64 位" to R.string.t_64_bit,
+        "总内存" to R.string.t_total_ram,
+        "可用内存" to R.string.t_available_ram,
+        "已用内存" to R.string.t_used_ram,
+        "低内存阈值" to R.string.t_low_mem_threshold,
+        "当前低内存" to R.string.t_low_memory,
+        "JVM 上限" to R.string.t_jvm_heap_max,
+        "内部存储 总" to R.string.t_storage_total,
+        "内部存储 可用" to R.string.t_storage_free,
+        "内部存储 已用" to R.string.t_storage_used,
+        "使用率" to R.string.t_usage,
+        "分辨率" to R.string.t_resolution,
+        "逻辑密度" to R.string.t_density,
+        "刷新率" to R.string.t_refresh_rate,
+        "屏幕尺寸" to R.string.t_screen_size,
+        "字体密度" to R.string.t_font_scale,
+        "当前电量" to R.string.t_battery_2,
+        "估算容量" to R.string.t_capacity,
+        "电压" to R.string.t_voltage,
+        "温度" to R.string.t_temperature,
+        "健康状态" to R.string.t_health,
+        "充电状态" to R.string.t_charging_2,
+        "传感器数量" to R.string.t_sensors_2,
+        "更多" to R.string.t_more,
+    )
 
     private val LABELS: Map<String, String> = mapOf(
+        "是" to "Yes",
+        "否" to "No",
+        "强" to "Strong",
+        "中" to "Medium",
+        "弱" to "Weak",
+        "系统" to "System",
+        "设备与芯片" to "Device & Chip",
+        "内存" to "Memory",
+        "存储" to "Storage",
+        "屏幕" to "Display",
+        "电池" to "Battery",
+        "传感器" to "Sensors",
+        "%.2f 英寸" to "%.2f in",
+        "另有 " to "Another ",
+        " 个未列出" to " not listed",
+        "良好" to "Good",
+        "过热" to "Overheat",
+        "已损坏" to "Damaged",
+        "过压" to "Overvoltage",
+        "过冷" to "Too cold",
+        "未知故障" to "Unknown fault",
+        "未知" to "Unknown",
+        "充电中" to "Charging",
+        "放电中" to "Discharging",
+        "已充满" to "Full",
+        "未充电" to "Not charging",
+        "系统限制" to "System limited",
+        "当前网络" to "Current network",
+        "系统未提供网络服务" to "No network service",
+        "VPN 隧道" to "VPN tunnel",
+        "物理网卡" to "Physical NIC",
+        "无网络连接" to "No connection",
+        "否（不计流量）" to "No (unmetered)",
+        "已通过" to "Passed",
+        "未启用" to "Disabled",
+        "开启 VPN 后这里会显示隧道详情" to "Tunnel details appear after VPN is on",
+        "已启用" to "Enabled",
+        "全部走 VPN（全局）" to "All via VPN (global)",
+        "分流模式（部分走 VPN）" to "Split (partial VPN)",
+        "系统未公开" to "Not exposed by system",
+        "读取受限" to "Restricted",
+        "没有可用网卡" to "No NIC available",
+        "蜂窝" to "Cellular",
+        "以太网" to "Ethernet",
+        "蓝牙" to "Bluetooth",
+        "当前 WiFi" to "Current WiFi",
+        "已开启，未连接到 SSID" to "On, not connected",
+        "WiFi 已关闭" to "WiFi off",
+        "  信道 " to "  ch ",
+        "（隐藏网络）" to "(hidden)",
+        "（需要位置权限）" to "(needs location)",
+        "企业级" to "Enterprise",
+        "开放" to "Open",
+        "WPA2/WPA3 混合" to "WPA2/WPA3 mixed",
+        "WPA3 企业" to "WPA3 Enterprise",
+        "WPA2 企业" to "WPA2 Enterprise",
+        "类型 " to "Type ",
+        "极强" to "Excellent",
+        "极弱" to "Very weak",
+        "P1 · 设备信息" to "P1 · Device",
+        "P2 · 网络与 IP" to "P2 · Network & IP",
+        "P3 · WiFi 全景" to "P3 · WiFi",
+        "P4 · 网络测速" to "P4 · Speed Test",
+        "P5 · 帧率" to "P5 · Frame Rate",
+        "P6 · 设置与更新" to "P6 · Settings",
+        "公网出口" to "Public egress",
+        "未获取到" to "Not obtained",
+        "查询中…" to "Querying...",
+        "经 VPN 出口" to "Via VPN egress",
+        "直连（本应用未走 VPN）" to "Direct (app not on VPN)",
+        "未声明" to "Not specified",
+        "鲸眼 WhaleEye" to "WhaleEye",
         "当前版本" to "Version",
         "版本" to "Version",
         "最低要求" to "Min requirement",
@@ -97,8 +364,6 @@ object Lang {
         "健康状态" to "Health",
         "充电状态" to "Charging",
         "传感器数量" to "Sensors",
-        "更多" to "More"
+        "更多" to "More",
     )
-
-    fun label(zh: String): String = if (english) (LABELS[zh] ?: zh) else zh
 }

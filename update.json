@@ -1,12 +1,12 @@
 {
-  "versionCode": 16,
-  "versionName": "0.9.5",
-  "apkUrl": "https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.5/whaleeye-0.9.5-arm64.apk",
+  "versionCode": 17,
+  "versionName": "0.9.6",
+  "apkUrl": "https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.6/whaleeye-0.9.6-arm64.apk",
   "mirrors": [
-    "https://ghproxy.net/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.5/whaleeye-0.9.5-arm64.apk",
-    "https://ghfast.top/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.5/whaleeye-0.9.5-arm64.apk"
+    "https://ghproxy.net/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.6/whaleeye-0.9.6-arm64.apk",
+    "https://ghfast.top/https://github.com/shuzibenbo/whaleeye/releases/download/v0.9.6/whaleeye-0.9.6-arm64.apk"
   ],
-  "sha256": "880eb3ff4e35f8bcaddae22fe54c9f19250e82ec9ad1878ae98ac8fc3190507e",
-  "changelog": "0.9.5: 新UI（Haze 真模糊玻璃：页签/卡片/终端按钮，16dp 圆角、毛玻璃动画）、双色色卡 6 套（默认 米白+棕褐）、自定义壁纸、终端独立胶囊、透明主题/haze 模糊独立开关、光环触感反馈（仅线性马达）",
+  "sha256": "6513b6bf4daa5251f2378601a831b5aaddceca7107079ba41c09ad7c10f95cb3",
+  "changelog": "0.9.6: 性能页（原帧率页）—— 屏幕刷新率 + SurfaceFlinger 真帧率(需 Shizuku) + 电池/SOC 温度 + 滑动窗口统计(时长 1-180 分钟，平均帧率/平均电池温度) + min/max 折线图；测速页新增下载/上传速度曲线；修复 Shizuku 命令在 Android 17 上秒失败导致 SOC 显示 --",
   "minSdk": 24
 }

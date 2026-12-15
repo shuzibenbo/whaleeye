@@ -10,7 +10,7 @@
 
 ## 这是什么
 
-一个原生 Android 工具应用，把「设备信息 / 网络与 VPN / WiFi 全景 / 网速测试 / 帧率」集中在一屏。
+一个原生 Android 工具应用，把「设备信息 / 网络与 VPN / WiFi 全景 / 网速测试 / 性能监控」集中在一屏。
 单机、离线优先、**无账号、无广告、无埋点、不上传任何设备信息**。
 
 ## 功能
@@ -20,8 +20,8 @@
 | P1 设备 | 型号、SoC、ABI、内存、存储、屏幕刷新率、电池、88 个传感器 |
 | P2 网络 | 内网 IP / 掩码 / 网关 / DNS、公网 IPv4 与 IPv6、归属地、**VPN 隧道详情（接口/IP/DNS/分流判断）** |
 | P3 WiFi | 当前连接全字段（频段/信道/带宽/标准/加密/速率）+ 周边热点列表 |
-| P4 测速 | 下载 / 上传 / 延迟 / 抖动，带时限保护，慢网也能出结果 |
-| P5 帧率 | App 内实时帧率 + 系统悬浮窗（左上角常驻） |
+| P4 测速 | 下载 / 上传 / 延迟 / 抖动，带时限保护，慢网也能出结果；实时速度折线图 |
+| P5 性能 | 屏幕刷新率、SurfaceFlinger 真帧率（需 Shizuku）、电池/SOC 温度、滑动窗口统计（平均帧率 / 平均电池温度，1–180 分钟）、折线图 + 系统悬浮窗（左上角常驻） |
 | P6 设置 | 检查更新、关于、声明 |
 
 ## 下载与安装
@@ -30,7 +30,7 @@
 
 **安装前请核对 SHA-256**（Release 说明里有），确认包没被篡改。
 
-**系统要求**：Android 10（API 29）及以上，arm64-v8a 设备。
+**系统要求**：Android 7.0（API 24）及以上，arm64-v8a 设备。
 
 ### 国内 ROM 会拦一次，属正常
 
@@ -48,6 +48,8 @@
 | `REQUEST_INSTALL_PACKAGES` | 应用内更新 | 需手动去浏览器下载 |
 
 **位置权限只用于读取 WiFi 信息**（Android 系统强制要求），不采集、不上传任何位置数据。
+
+**Shizuku（可选，非必须）**：终端命令、SOC 温度和 SurfaceFlinger 真帧率需要它（等价 adb shell 权限）；不授权也能用其余全部功能。
 
 ## 隐私
 
@@ -106,7 +108,7 @@ keyPassword=******
 **See through your phone and network at a glance.**
 
 A native Android toolbox that puts device info, network & VPN status, full WiFi panorama,
-speed test and an FPS overlay in one place. Offline-first, no account, no ads, no telemetry.
+speed test and performance monitoring in one place. Offline-first, no account, no ads, no telemetry.
 
 ## Features
 
@@ -115,16 +117,20 @@ speed test and an FPS overlay in one place. Offline-first, no account, no ads, n
 | P1 Device | Model, SoC, ABI, RAM, storage, refresh rate, battery, sensors |
 | P2 Network | Private IP / gateway / DNS, public IPv4 & IPv6, geo, **VPN tunnel details** |
 | P3 WiFi | Current connection (band / channel / width / standard / security) + nearby APs |
-| P4 Speed | Download / upload / latency / jitter, with hard time limits |
-| P5 FPS | In-app frame rate + system overlay |
+| P4 Speed | Download / upload / latency / jitter, with hard time limits; live speed curve |
+| P5 Performance | Screen refresh rate, SurfaceFlinger true FPS (needs Shizuku), battery/SOC temperature, rolling-window stats (avg FPS / avg battery temp, 1-180 min), charts + system overlay |
 | P6 Settings | Update check, about, notices |
 
 ## Requirements
 
-Android 10 (API 29)+, arm64-v8a.
+Android 7.0 (API 24)+, arm64-v8a.
 
 > Chinese OEM ROMs (HyperOS / MIUI / ColorOS) will warn about missing ICP filing —
 > that is a system-level check for all sideloaded apps, choose "Continue installation".
+
+## Optional Shizuku
+
+Terminal commands, SOC temperature and SurfaceFlinger true FPS use Shizuku (adb-shell level permission). Everything else works without it.
 
 ## Privacy
 

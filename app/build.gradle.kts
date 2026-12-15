@@ -19,10 +19,10 @@ android {
 
     defaultConfig {
         applicationId = "com.dafeiyu.whaleeye"
-        minSdk = 29
+        minSdk = 24
         targetSdk = 37
-        versionCode = 12
-        versionName = "0.9.1"
+        versionCode = 17
+        versionName = "0.9.6"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -41,6 +41,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            ndk { abiFilters += listOf("x86_64") }
+        }
         release {
             isMinifyEnabled = false
             if (ksProps.isNotEmpty()) {
@@ -71,6 +74,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
     implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.chrisbanes.haze:haze:1.7.3")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")

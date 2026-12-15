@@ -51,10 +51,7 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
 
 private val WifiCard = Color(0xFF141A2C)
-private val WifiText = Color(0xFFE6ECFA)
-private val WifiDim = Color(0xFF7C87A0)
-private val WifiDim2 = Color(0xFF6E7C99)
-private val WifiAccent = Color(0xFF9B8CFF)
+private val _unused = Color(0xFF6E7C99)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -173,21 +170,21 @@ private fun PermissionCard(onRequest: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(WifiCard, RoundedCornerShape(16.dp))
+            .cardBg(RoundedCornerShape(16.dp))
             .padding(18.dp)
     ) {
-        Text(Lang.s("需要 WiFi 权限", "WiFi permission needed"), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = WifiText)
+        Text(Lang.s("需要 WiFi 权限", "WiFi permission needed"), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = textMain())
         Text(
-            "要读取频段、信道、周边热点，需要「附近的设备」和「位置信息」权限。数据只在本机显示，不会上传。",
+            Lang.s("要读取频段、信道、周边热点，需要「附近的设备」和「位置信息」权限。数据只在本机显示，不会上传。", "Reading bands, channels and nearby APs needs Nearby Devices + Location permission. Data stays on device."),
             fontSize = 12.sp,
-            color = WifiDim,
+            color = textDim(),
             modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
         )
         Button(
             onClick = onRequest,
-            colors = ButtonDefaults.buttonColors(containerColor = WifiAccent)
+            colors = ButtonDefaults.buttonColors(containerColor = accentColor())
         ) {
-            Text(Lang.s("授予权限", "Grant"), fontSize = 13.sp, color = Color(0xFF12142A))
+            Text(Lang.s("授予权限", "Grant"), fontSize = 13.sp, color = onAccent())
         }
     }
 }
@@ -197,10 +194,10 @@ private fun EmptyHint(text: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(WifiCard, RoundedCornerShape(16.dp))
+            .cardBg(RoundedCornerShape(16.dp))
             .padding(18.dp)
     ) {
-        Text(text, fontSize = 12.sp, color = WifiDim)
+        Text(text, fontSize = 12.sp, color = textDim())
     }
 }
 
@@ -217,7 +214,7 @@ private fun ApRow(ap: WifiAp) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(WifiCard, RoundedCornerShape(14.dp))
+            .cardBg(RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 11.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -225,19 +222,19 @@ private fun ApRow(ap: WifiAp) {
             Text(
                 ap.ssid,
                 fontSize = 14.sp,
-                color = WifiText,
+                color = textMain(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Text(ap.rssi.toString() + " dBm", fontSize = 11.sp, color = WifiDim)
+            Text(ap.rssi.toString() + " dBm", fontSize = 11.sp, color = textDim())
         }
         Text(
-            ap.band + " · 信道 " + ap.channel +
+            ap.band + Lang.s(" · 信道 ", " · ch ") + ap.channel +
                 (if (ap.widthMhz > 0) " · " + ap.widthMhz + "MHz" else "") +
                 " · " + ap.standard + " · " + ap.security,
             fontSize = 11.sp,
-            color = WifiDim2,
+            color = textDim2(),
             modifier = Modifier.padding(start = 46.dp, top = 4.dp)
         )
     }

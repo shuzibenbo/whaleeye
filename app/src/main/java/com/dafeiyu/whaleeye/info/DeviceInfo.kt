@@ -10,6 +10,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import com.dafeiyu.whaleeye.Lang
 import java.util.Locale
 import kotlin.math.sqrt
 
@@ -103,7 +104,7 @@ object DeviceInfoProvider {
             InfoItem("分辨率", w.toString() + " × " + h),
             InfoItem("逻辑密度", dm.densityDpi.toString() + " dpi"),
             InfoItem("刷新率", String.format(Locale.US, "%.1f Hz", refresh)),
-            InfoItem("屏幕尺寸", String.format(Locale.US, "%.2f 英寸", inch)),
+            InfoItem("屏幕尺寸", String.format(Locale.US, "%.2f", inch) + Lang.s(" 英寸", " in")),
             InfoItem("字体密度", dm.scaledDensity.toString())
         )
     }
@@ -132,7 +133,7 @@ object DeviceInfoProvider {
         val all: List<Sensor> = sm.getSensorList(Sensor.TYPE_ALL)
         val items = mutableListOf(InfoItem("传感器数量", all.size.toString()))
         all.take(12).forEach { items += InfoItem("", it.name) }
-        if (all.size > 12) items += InfoItem("更多", "另有 " + (all.size - 12) + " 个未列出")
+        if (all.size > 12) items += InfoItem("更多", Lang.s("另有 ", "Another ") + (all.size - 12) + Lang.s(" 个未列出", " not listed"))
         return items
     }
 

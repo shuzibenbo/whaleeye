@@ -10,23 +10,43 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.hazeEffect
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -51,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dafeiyu.whaleeye.info.DeviceInfoProvider
+import com.dafeiyu.whaleeye.overlay.OverlayManager
 import com.dafeiyu.whaleeye.info.InfoGroup
 import com.dafeiyu.whaleeye.info.InfoItem
 import com.dafeiyu.whaleeye.net.NetworkInfoProvider
@@ -64,70 +85,175 @@ import java.util.concurrent.atomic.AtomicLong
 
 private val BgColor = Color(0xFF0B1020)
 private val CardColor = Color(0xFF141A2C)
-private val TextMain = Color(0xFFE6ECFA)
-private val TextDim = Color(0xFF7C87A0)
-private val TextDim2 = Color(0xFF6E7C99)
+private val _unused = Color(0xFF6E7C99)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WhaleLog.init(applicationContext)
+        Haptics.init(applicationContext)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         setContent { WhaleEyeApp() }
     }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        OverlayManager.onOrientationChanged(this)
+    }
 }
 
 @Composable
 fun WhaleEyeApp() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Scaffold(containerColor = BgColor) { inner ->
-            Column(Modifier.fillMaxSize().padding(inner)) {
-                TabRow(selectedTabIndex = tab, containerColor = BgColor) {
-                    Tab(
-                        selected = tab == 0,
-                        onClick = { tab = 0 },
-                        text = { Text(Lang.s("设备", "Device"), fontSize = 14.sp) }
-                    )
-                    Tab(
-                        selected = tab == 1,
-                        onClick = { tab = 1 },
-                        text = { Text(Lang.s("网络", "Network"), fontSize = 14.sp) }
-                    )
-                    Tab(
-                        selected = tab == 2,
-                        onClick = { tab = 2 },
-                        text = { Text("WiFi", fontSize = 14.sp) }
-                    )
-                    Tab(
-                        selected = tab == 3,
-                        onClick = { tab = 3 },
-                        text = { Text(Lang.s("测速", "Speed"), fontSize = 14.sp) }
-                    )
-                    Tab(
-                        selected = tab == 4,
-                        onClick = { tab = 4 },
-                        text = { Text(Lang.s("帧率", "FPS"), fontSize = 13.sp) }
-                    )
-                    Tab(
-                        selected = tab == 5,
-                        onClick = { tab = 5 },
-                        text = { Text(Lang.s("设置", "Settings"), fontSize = 13.sp) }
-                    )
-                }
-                when (tab) {
-                    0 -> DeviceScreen()
-                    1 -> NetworkScreen()
-                    2 -> WifiScreen()
-                    3 -> SpeedScreen()
-                    4 -> FpsScreen()
-                    else -> UpdateScreen()
-                }
-            }
+    val context = LocalContext.current
+    var tabBottom by remember { mutableStateOf(Prefs.isTabBottom(context)) }
+    remember { Lang.init(context); 0 }
+    glassThemeState = Prefs.glassTheme(context)
+    hazeBlurState = Prefs.hazeBlur(context)
+    Wallpaper.init(context)
+    accentState = Accent.values().firstOrNull { it.key == Prefs.accent(context) } ?: Accent.CREAM_BROWN
+    val hazeState = remember { HazeState() }
+    appHazeState = hazeState
+    LaunchedEffect(Unit) {
+        if (Prefs.overlayEnabled(context) && OverlayManager.canDraw(context)) {
+            OverlayManager.show(context)
         }
     }
+    MaterialTheme(colorScheme = darkColorScheme()) {
+        Box(Modifier.fillMaxSize()) {
+            // 壁纸层
+            val wp = Wallpaper.path
+            if (wp != null) {
+                val bmp = remember(wp) { BitmapFactory.decodeFile(wp) }
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize().hazeSource(hazeState),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Box(Modifier.fillMaxSize().background(BgColor))
+                }
+            } else {
+                Box(Modifier.fillMaxSize().background(BgColor))
+            }
+            Scaffold(containerColor = Color.Transparent) { inner ->
+            Column(Modifier.fillMaxSize().padding(inner)) {
+                if (!tabBottom) TabBar(tab, { tab = it }, hazeState)
+                Box(Modifier.weight(1f)) {
+                    when (tab) {
+                        0 -> DeviceScreen()
+                        1 -> NetworkScreen()
+                        2 -> WifiScreen()
+                        3 -> SpeedScreen()
+                        4 -> FpsScreen()
+                        5 -> UpdateScreen(tabBottom) { v -> tabBottom = v; Prefs.setTabBottom(context, v) }
+                        else -> TerminalScreen()
+                    }
+                }
+                if (tabBottom) TabBar(tab, { tab = it }, hazeState)
+            }         // Column
+        }             // Scaffold
+    }                 // Box
+    }                 // MaterialTheme
+}                     // WhaleEyeApp
+
+@Composable
+fun TabBar(selected: Int, onSelect: (Int) -> Unit, hazeState: HazeState? = null) {
+    // 终端页签（index 6）不在这一排里，选中它时把高亮压到最后一个，避免越界
+    // 终端（index 6）不在这一排里：选中它时高亮停在最后一个普通页签，避免越界
+    var lastNormal by remember { mutableIntStateOf(0) }
+    LaunchedEffect(selected) { if (selected in 0..5) lastNormal = selected }
+    val idx = if (selected > 5) lastNormal else selected
+    val hazeOn = hazeBlurState && hazeState != null && android.os.Build.VERSION.SDK_INT >= 31
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(16.dp))
+            .then(if (hazeOn) Modifier.hazeEffect(hazeState!!, dev.chrisbanes.haze.HazeStyle(tints = emptyList(), blurRadius = 28.dp)) else Modifier)
+            .background(if (hazeBlurState) Color(0x1AFFFFFF) else if (glassThemeState) GlassFill else BgColor)
+            .then(if (hazeBlurState) Modifier.border(1.dp, Color(0x88FFFFFF), RoundedCornerShape(16.dp)) else Modifier)
+    ) {
+        val wide = maxWidth >= 620.dp
+        if (wide) {
+            TabRow(
+                selectedTabIndex = idx,
+                containerColor = Color.Transparent,
+                indicator = { positions ->
+                    if (selected <= 5) {
+                        androidx.compose.material3.TabRowDefaults.SecondaryIndicator(
+                            Modifier.tabIndicatorOffset(positions[idx])
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { TabItems(selected, onSelect) }
+        } else {
+            ScrollableTabRow(
+                selectedTabIndex = idx,
+                containerColor = Color.Transparent,
+                edgePadding = 2.dp,
+                indicator = { positions ->
+                    if (selected <= 5) {
+                        androidx.compose.material3.TabRowDefaults.SecondaryIndicator(
+                            Modifier.tabIndicatorOffset(positions[idx])
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { TabItems(selected, onSelect) }
+        }
+    }
+    Spacer(Modifier.width(8.dp))
+    TerminalTab(selected == 6, hazeState) { onSelect(6) }
+    }
+}
+
+@Composable
+private fun TerminalTab(selected: Boolean, hazeState: HazeState? = null, onSelect: () -> Unit) {
+    val hazeOn = hazeBlurState && hazeState != null && android.os.Build.VERSION.SDK_INT >= 31
+    Box(
+        modifier = Modifier
+            .width(56.dp)
+            .height(48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .then(if (hazeOn) Modifier.hazeEffect(hazeState!!, dev.chrisbanes.haze.HazeStyle(tints = emptyList(), blurRadius = 28.dp)) else Modifier)
+            .background(if (hazeBlurState) Color(0x1AFFFFFF) else if (glassThemeState) GlassFill else BgColor)
+            .then(if (hazeBlurState) Modifier.border(1.dp, Color(0x88FFFFFF), RoundedCornerShape(16.dp)) else Modifier)
+            .clickable { Haptics.tap(); onSelect() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            ">_",
+            fontSize = 15.sp,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            color = if (selected) Color(0xFF9B8CFF) else Color(0xFF7C87A0)
+        )
+    }
+}
+
+@Composable
+private fun TabItems(selected: Int, onSelect: (Int) -> Unit) {
+    Tab(selected = selected == 0, onClick = { Haptics.tap(); onSelect(0) },
+        text = { Text(Lang.s("设备", "Device"), fontSize = 14.sp, maxLines = 1, softWrap = false) })
+    Tab(selected = selected == 1, onClick = { Haptics.tap(); onSelect(1) },
+        text = { Text(Lang.s("网络", "Network"), fontSize = 14.sp, maxLines = 1, softWrap = false) })
+    Tab(selected = selected == 2, onClick = { Haptics.tap(); onSelect(2) },
+        text = { Text("WiFi", fontSize = 14.sp, color = if (hazeBlurState) Color(0xFFD6F4FF) else LocalContentColor.current, maxLines = 1, softWrap = false) })
+    Tab(selected = selected == 3, onClick = { Haptics.tap(); onSelect(3) },
+        text = { Text(Lang.s("测速", "Speed"), fontSize = 14.sp, maxLines = 1, softWrap = false) })
+    Tab(selected = selected == 4, onClick = { Haptics.tap(); onSelect(4) },
+        text = { Text(Lang.s("性能", "Perf"), fontSize = 14.sp, maxLines = 1, softWrap = false) })
+    Tab(selected = selected == 5, onClick = { Haptics.tap(); onSelect(5) },
+        text = { Text(Lang.s("设置", "Settings"), fontSize = 14.sp, maxLines = 1, softWrap = false) })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -283,28 +409,32 @@ fun InfoList(groups: List<InfoGroup>, subtitle: String) {
 
 @Composable
 fun ScreenHeader(subtitle: String) {
-    Column(modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 16.dp, bottom = 6.dp)) {
-        Text("鲸眼 WhaleEye", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF2F5FF))
-        Text("一眼看穿你的手机与网络", fontSize = 13.sp, color = TextDim, modifier = Modifier.padding(top = 5.dp))
-        Text(subtitle, fontSize = 11.sp, color = Color(0xFF4E5A73), modifier = Modifier.padding(top = 7.dp))
-    }
+    Text(
+        text = subtitle,
+        fontSize = 11.sp,
+        color = Color(0xFF4E5A73),
+        modifier = Modifier.padding(start = 8.dp, top = 14.dp, bottom = 2.dp)
+    )
 }
 
 @Composable
 fun GroupTitle(t: String) {
     Text(
-        text = t,
+        text = Lang.label(t),
         fontSize = 12.sp,
-        color = TextDim2,
+        color = textDim2(),
         fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 1.dp)
+        modifier = Modifier
+            .padding(start = 8.dp, top = 12.dp, bottom = 1.dp)
+            .background(if (Wallpaper.path != null && !hazeBlurState) accentState.secondary.copy(alpha = 0.65f) else Color.Transparent, RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
 
 @Composable
 fun InfoCard(items: List<InfoItem>) {
     Column(
-        modifier = Modifier.fillMaxWidth().background(CardColor, RoundedCornerShape(16.dp))
+        modifier = Modifier.fillMaxWidth().cardBg(RoundedCornerShape(16.dp))
     ) {
         items.forEachIndexed { i, item ->
             Row(
@@ -315,14 +445,14 @@ fun InfoCard(items: List<InfoItem>) {
                     Text(
                         text = Lang.label(item.label),
                         fontSize = 12.sp,
-                        color = TextDim,
+                        color = textDim(),
                         modifier = Modifier.width(94.dp)
                     )
                 }
                 Text(
-                    text = item.value,
+                    text = Lang.label(item.value),
                     fontSize = 14.sp,
-                    color = TextMain,
+                    color = textMain(),
                     modifier = Modifier.weight(1f)
                 )
             }
