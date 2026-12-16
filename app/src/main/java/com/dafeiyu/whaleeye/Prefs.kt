@@ -145,4 +145,87 @@ object Prefs {
     fun setStatMinutes(context: Context, v: Int) {
         sp(context).edit().putInt("stat_minutes", v.coerceIn(1, 180)).apply()
     }
+
+    // ---- 低性能模式：离开页面立即释放，不保留状态、不后台统计 ----
+    fun lowPerf(context: Context): Boolean = sp(context).getBoolean("low_perf", false)
+
+    fun setLowPerf(context: Context, v: Boolean) {
+        sp(context).edit().putBoolean("low_perf", v).apply()
+    }
+
+    // ---- 震动触感总开关 ----
+    fun hapticsEnabled(context: Context): Boolean = sp(context).getBoolean("haptics_enabled", true)
+
+    fun setHapticsEnabled(context: Context, v: Boolean) {
+        sp(context).edit().putBoolean("haptics_enabled", v).apply()
+    }
+
+    // ---- haze 饱和度（百分比 100..200，仅 haze 开时叠加）----
+    fun hazeSaturation(context: Context): Int = sp(context).getInt("haze_saturation", 150).coerceIn(100, 200)
+
+    fun setHazeSaturation(context: Context, v: Int) {
+        sp(context).edit().putInt("haze_saturation", v.coerceIn(100, 200)).apply()
+    }
+
+    // ---- 外置配置 reset=1 时用：清空全部偏好 ----
+    fun resetAll(context: Context) {
+        sp(context).edit().clear().apply()
+    }
+
+    // ---- 上次停留的页面（退出后回来停在上次位置；只存 0..5 普通页）----
+    fun lastTab(context: Context): Int = sp(context).getInt("last_tab", 0).coerceIn(0, 5)
+
+    fun setLastTab(context: Context, v: Int) {
+        if (v in 0..5) sp(context).edit().putInt("last_tab", v).apply()
+    }
+
+    // ---- 性能页各项统计锁（默认全关：勾选才开始统计）----
+    fun statFpsOn(context: Context): Boolean = sp(context).getBoolean("stat_fps_on", false)
+    fun setStatFpsOn(context: Context, v: Boolean) { sp(context).edit().putBoolean("stat_fps_on", v).apply() }
+
+    fun statSfOn(context: Context): Boolean = sp(context).getBoolean("stat_sf_on", false)
+    fun setStatSfOn(context: Context, v: Boolean) { sp(context).edit().putBoolean("stat_sf_on", v).apply() }
+
+    fun statTempOn(context: Context): Boolean = sp(context).getBoolean("stat_temp_on", false)
+    fun setStatTempOn(context: Context, v: Boolean) { sp(context).edit().putBoolean("stat_temp_on", v).apply() }
+
+    fun statBattOn(context: Context): Boolean = sp(context).getBoolean("stat_batt_on", false)
+    fun setStatBattOn(context: Context, v: Boolean) { sp(context).edit().putBoolean("stat_batt_on", v).apply() }
+
+    fun statCpuOn(context: Context): Boolean = sp(context).getBoolean("stat_cpu_on", false)
+    fun setStatCpuOn(context: Context, v: Boolean) { sp(context).edit().putBoolean("stat_cpu_on", v).apply() }
+
+    fun statMemOn(context: Context): Boolean = sp(context).getBoolean("stat_mem_on", false)
+    fun setStatMemOn(context: Context, v: Boolean) { sp(context).edit().putBoolean("stat_mem_on", v).apply() }
+
+    // ---- 悬浮窗新增显示项 ----
+    fun overlayLow1(context: Context): Boolean = sp(context).getBoolean("overlay_low1", false)
+    fun setOverlayLow1(context: Context, v: Boolean) { sp(context).edit().putBoolean("overlay_low1", v).apply() }
+
+    fun overlayTemp(context: Context): Boolean = sp(context).getBoolean("overlay_temp", false)
+    fun setOverlayTemp(context: Context, v: Boolean) { sp(context).edit().putBoolean("overlay_temp", v).apply() }
+
+    fun overlayBatt(context: Context): Boolean = sp(context).getBoolean("overlay_batt", false)
+    fun setOverlayBatt(context: Context, v: Boolean) { sp(context).edit().putBoolean("overlay_batt", v).apply() }
+
+    fun overlayTwoCol(context: Context): Boolean = sp(context).getBoolean("overlay_two_col", false)
+    fun setOverlayTwoCol(context: Context, v: Boolean) { sp(context).edit().putBoolean("overlay_two_col", v).apply() }
+
+    fun overlaySf(context: Context): Boolean = sp(context).getBoolean("overlay_sf", false)
+    fun setOverlaySf(context: Context, v: Boolean) { sp(context).edit().putBoolean("overlay_sf", v).apply() }
+
+    fun overlayCpu(context: Context): Boolean = sp(context).getBoolean("overlay_cpu", false)
+    fun setOverlayCpu(context: Context, v: Boolean) { sp(context).edit().putBoolean("overlay_cpu", v).apply() }
+
+    fun overlayMem(context: Context): Boolean = sp(context).getBoolean("overlay_mem", false)
+    fun overlaySoc(context: Context): Boolean = sp(context).getBoolean("overlay_soc", false)
+    fun setOverlaySoc(context: Context, v: Boolean) { sp(context).edit().putBoolean("overlay_soc", v).apply() }
+    fun setOverlayMem(context: Context, v: Boolean) { sp(context).edit().putBoolean("overlay_mem", v).apply() }
+
+    // ---- 后台保活（前台服务）/ 通知栏快捷命令 ----
+    fun keepAlive(context: Context): Boolean = sp(context).getBoolean("keep_alive", false)
+    fun setKeepAlive(context: Context, v: Boolean) { sp(context).edit().putBoolean("keep_alive", v).apply() }
+
+    fun quickCmd(context: Context): Boolean = sp(context).getBoolean("quick_cmd", false)
+    fun setQuickCmd(context: Context, v: Boolean) { sp(context).edit().putBoolean("quick_cmd", v).apply() }
 }

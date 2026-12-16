@@ -15,9 +15,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -30,26 +32,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dafeiyu.whaleeye.info.InfoGroup
 import com.dafeiyu.whaleeye.info.InfoItem
-import com.dafeiyu.whaleeye.overlay.OverlayManager
 import com.dafeiyu.whaleeye.speed.SpeedResult
 import com.dafeiyu.whaleeye.speed.SpeedTestEngine
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 private val SpCard = Color(0xFF141A2C)
 private val SpDim = Color(0xFF7C87A0)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpeedScreen() {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
-    var overlayOn by remember { mutableStateOf(OverlayManager.isShowing()) }
+    val edgeHaptic = rememberEdgeHaptic()
+    var refreshing by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
     var phase by remember { mutableStateOf(Lang.s("准备就绪", "Ready")) }
     var mbps by remember { mutableFloatStateOf(0f) }
@@ -64,6 +69,7 @@ fun SpeedScreen() {
             job?.cancel()
             running = false
             phase = Lang.s("已取消", "Cancelled")
+            WhaleLog.i("Speed", "cancelled")
             return
         }
         running = true
@@ -72,6 +78,7 @@ fun SpeedScreen() {
         progress = 0f
         downSamples.clear()
         upSamples.clear()
+        WhaleLog.i("Speed", "start")
         job = scope.launch {
             try {
                 phase = Lang.s("① 测量延迟…", "1/3 Measuring latency...")
@@ -104,19 +111,38 @@ fun SpeedScreen() {
                 mbps = downPair.first.toFloat()
                 phase = Lang.s("完成（大字为下载结果）", "Done (big number = download)")
                 progress = 1f
+                WhaleLog.i("Speed", "done down=" + downPair.first + " up=" + upPair.first + " lat=" + lat.avgMs)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 phase = "失败：" + (e.message ?: e.javaClass.simpleName)
+                WhaleLog.i("Speed", "fail: " + (e.message ?: e.javaClass.simpleName))
             } finally {
                 running = false
             }
         }
     }
 
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            job?.cancel()
+            running = false
+            result = null
+            mbps = 0f
+            progress = 0f
+            phase = Lang.s("准备就绪", "Ready")
+            downSamples.clear()
+            upSamples.clear()
+            WhaleLog.i("Speed", "pull refresh -> reset")
+            refreshing = true
+            scope.launch { delay(250); refreshing = false }
+        },
+        modifier = Modifier.fillMaxSize()
+    ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 40.dp),
+        modifier = Modifier.fillMaxSize().nestedScroll(edgeHaptic),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp + scrollPadTopDp.dp, bottom = 40.dp + scrollPadBottomDp.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item { ScreenHeader(Lang.s("P4 · 网络测速", "P4 · Speed Test")) }
@@ -198,36 +224,6 @@ fun SpeedScreen() {
                 }
             }
         }
-        item { GroupTitle(Lang.s("\u60ac\u6d6e\u7a97", "Overlay")) }
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .cardBg(RoundedCornerShape(16.dp))
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    Lang.s("\u5b9e\u65f6\u7f51\u901f\u60ac\u6d6e\u7a97", "Live speed overlay"),
-                    fontSize = 13.sp,
-                    color = Color(0xFFE6ECFA)
-                )
-                Switch(colors = whaleSwitchColors(), 
-                    checked = overlayOn,
-                    onCheckedChange = { on ->
-                        if (on) {
-                            if (OverlayManager.canDraw(ctx)) {
-                                if (OverlayManager.show(ctx)) overlayOn = true
-                            }
-                        } else {
-                            OverlayManager.hide(ctx)
-                            overlayOn = false
-                        }
-                    }
-                )
-            }
-        }
         item {
             Box(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Text(
@@ -237,5 +233,6 @@ fun SpeedScreen() {
                 )
             }
         }
+    }
     }
 }

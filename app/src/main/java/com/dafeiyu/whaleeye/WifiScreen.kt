@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +59,7 @@ private val _unused = Color(0xFF6E7C99)
 fun WifiScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val edgeHaptic = rememberEdgeHaptic()
     var granted by remember { mutableStateOf(WifiInfoProvider.hasPermission(context)) }
     var groups by remember { mutableStateOf(listOf<InfoGroup>()) }
     var aps by remember { mutableStateOf(listOf<WifiAp>()) }
@@ -120,6 +122,7 @@ fun WifiScreen() {
         onRefresh = {
             scope.launch {
                 refreshing = true
+                WhaleLog.i("Wifi", "pull refresh granted=" + granted)
                 if (granted) {
                     WifiInfoProvider.triggerScan(context)
                     delay(1200)
@@ -136,8 +139,8 @@ fun WifiScreen() {
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 40.dp),
+            modifier = Modifier.fillMaxSize().nestedScroll(edgeHaptic),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp + scrollPadTopDp.dp, bottom = 40.dp + scrollPadBottomDp.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item { ScreenHeader(Lang.s("P3 · WiFi 全景", "P3 · WiFi Panorama")) }

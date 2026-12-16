@@ -34,6 +34,7 @@ object WhaleLog {
 
     fun i(tag: String, msg: String) {
         val line = fmt.format(Date()) + " [" + tag + "] " + msg
+        runCatching { android.util.Log.d("WHALE_APP", "[" + tag + "] " + msg) }
         synchronized(buf) {
             buf.addLast(line)
             while (buf.size > MAX_MEM) buf.removeFirst()

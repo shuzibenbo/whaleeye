@@ -24,6 +24,7 @@ object Lang {
     }
 
     fun setEnglish(context: Context, v: Boolean) {
+        if (english != v) WhaleLog.i("Lang", "english -> " + v)
         english = v
         Prefs.setEnglish(context, v)
     }

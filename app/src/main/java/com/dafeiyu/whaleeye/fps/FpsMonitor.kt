@@ -3,6 +3,10 @@ package com.dafeiyu.whaleeye.fps
 import android.os.SystemClock
 import android.view.Choreographer
 
+/**
+ * Choreographer 帧率计：每 0.5 秒回调一次 fps（≈ 屏幕刷新率，回调每 vsync 一次）。
+ * 1% Low 不在这里算——它属于真实帧率（SurfaceFlinger 帧间隔），见 PerfProvider.SfStream。
+ */
 class FpsMonitor(private val onFps: (Float) -> Unit) : Choreographer.FrameCallback {
 
     private val choreographer: Choreographer = Choreographer.getInstance()

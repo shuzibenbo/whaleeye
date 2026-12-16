@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,6 +62,7 @@ private val PRESETS = listOf(
 fun TerminalScreen() {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
+    val edgeHaptic = rememberEdgeHaptic()
     var cmds by remember { mutableStateOf(Prefs.quickCmds(ctx).let { if (it.isEmpty()) PRESETS else it }) }
     var showAdd by remember { mutableStateOf(false) }
     var newCmd by remember { mutableStateOf("") }
@@ -125,7 +128,8 @@ fun TerminalScreen() {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp).nestedScroll(edgeHaptic),
+        contentPadding = PaddingValues(top = 6.dp + scrollPadTopDp.dp, bottom = 40.dp + scrollPadBottomDp.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item { ScreenHeader(Lang.s("P7 · 终端", "P7 · Terminal")) }

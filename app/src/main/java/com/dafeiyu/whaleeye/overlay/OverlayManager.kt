@@ -1,5 +1,9 @@
 package com.dafeiyu.whaleeye.overlay
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -14,6 +18,7 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.dafeiyu.whaleeye.PerfProvider
 import com.dafeiyu.whaleeye.Prefs
 import com.dafeiyu.whaleeye.WhaleLog
 import com.dafeiyu.whaleeye.fps.FpsMonitor
@@ -32,19 +37,40 @@ object OverlayManager {
     private var monitor: FpsMonitor? = null
 
     private var fps = 0f
+    private var sfFps = 0f
+    private var low1 = 0f
+    private var cpuPct = 0f
+    private var cpuPrev: LongArray? = null
     private var lastRx = 0L
     private var lastTx = 0L
     private var lastTick = 0L
+    private val sfStream = PerfProvider.SfStream()
 
     private var fpsText: TextView? = null
+    private var sfText: TextView? = null
+    private var low1Text: TextView? = null
     private var netText: TextView? = null
     private var sigText: TextView? = null
+    private var tempText: TextView? = null
+    private var socText: TextView? = null
+    private var cpuText: TextView? = null
+    private var memText: TextView? = null
 
     private const val COLOR_FPS = 0xFF7CFFB2.toInt()
+    private const val COLOR_SF = 0xFF7CFFB2.toInt()
+    private const val COLOR_LOW1 = 0xFF6BE3FF.toInt()
     private const val COLOR_NET = 0xFF9B8CFF.toInt()
     private const val COLOR_SIG = 0xFFFFC46B.toInt()
+    private const val COLOR_TEMP = 0xFFFF9F6B.toInt()
+    private const val COLOR_SOC = 0xFFFFB86B.toInt()
+    private const val COLOR_CPU = 0xFFFF7B7B.toInt()
+    private const val COLOR_MEM = 0xFFB8E986.toInt()
 
     fun canDraw(context: Context): Boolean = Settings.canDrawOverlays(context)
+
+    /** Compose 可观察的显示状态（总开关 UI 用它同步） */
+    var showing by mutableStateOf(false)
+        private set
 
     fun isShowing(): Boolean = root != null
 
@@ -61,8 +87,15 @@ object OverlayManager {
         }
 
         val showFps = Prefs.overlayFps(context)
+        val showSf = Prefs.overlaySf(context)
         val showNet = Prefs.overlayNet(context)
         val showSig = Prefs.overlaySignal(context)
+        val showLow1 = Prefs.overlayLow1(context)
+        val showTemp = Prefs.overlayTemp(context)
+        val showSoc = Prefs.overlaySoc(context)
+        val showCpu = Prefs.overlayCpu(context)
+        val showMem = Prefs.overlayMem(context)
+        val twoCol = Prefs.overlayTwoCol(context)
 
         fun line(color: Int): TextView = TextView(context).apply {
             setTextColor(color)
@@ -73,11 +106,34 @@ object OverlayManager {
             setPadding(0, 2, 0, 2)
         }
 
-        if (showFps) { fpsText = line(COLOR_FPS).also { it.text = "-- FPS"; box.addView(it) } }
-        if (showNet) { netText = line(COLOR_NET).also { it.text = "↓ 0B/s  ↑ 0B/s"; box.addView(it) } }
-        if (showSig) { sigText = line(COLOR_SIG).also { it.text = "-- dBm"; box.addView(it) } }
+        val items = ArrayList<TextView>()
+        if (showFps) fpsText = line(COLOR_FPS).also { it.text = "-- Hz"; items.add(it) }
+        if (showSf) sfText = line(COLOR_SF).also { it.text = "-- fps"; items.add(it) }
+        if (showLow1) low1Text = line(COLOR_LOW1).also { it.text = "1%L -- fps"; items.add(it) }
+        if (showNet) netText = line(COLOR_NET).also { it.text = "↓ 0B/s  ↑ 0B/s"; items.add(it) }
+        if (showSig) sigText = line(COLOR_SIG).also { it.text = "-- dBm"; items.add(it) }
+        if (showTemp) tempText = line(COLOR_TEMP).also { it.text = "--.-°C"; items.add(it) }
+        if (showSoc) socText = line(COLOR_SOC).also { it.text = "SOC --.-°C"; items.add(it) }
+        if (showCpu) cpuText = line(COLOR_CPU).also { it.text = "CPU --%"; items.add(it) }
+        if (showMem) memText = line(COLOR_MEM).also { it.text = "MEM --%"; items.add(it) }
 
-        if (box.childCount == 0) return false
+        if (items.isEmpty()) return false
+        // 排版：单列或双列（两列并排；wrap_content 宽 + 单行，避免 weight 在 wrap_content 窗口里把文字挤折行）
+        if (twoCol && items.size > 1) {
+            items.forEach { it.isSingleLine = true }
+            var i = 0
+            while (i < items.size) {
+                val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                row.addView(items[i], LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = 36 })
+                if (i + 1 < items.size) {
+                    row.addView(items[i + 1], LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+                }
+                box.addView(row)
+                i += 2
+            }
+        } else {
+            items.forEach { box.addView(it) }
+        }
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -140,18 +196,25 @@ object OverlayManager {
             manager.addView(box, params)
             wm = manager
             root = box
+        showing = true
             lp = params
             startTicker(context)
             Prefs.setOverlayEnabled(context, true)
             true
         } catch (t: Throwable) {
             root = null; wm = null; lp = null
+        showing = false
             false
         }
     }
 
     private fun startTicker(context: Context) {
         monitor?.stop()
+        low1 = 0f
+        sfFps = 0f
+        cpuPct = 0f
+        cpuPrev = null
+        sfStream.reset()
         monitor = if (fpsText != null) FpsMonitor { value -> fps = value }.also { it.start() } else null
         lastRx = TrafficStats.getTotalRxBytes()
         lastTx = TrafficStats.getTotalTxBytes()
@@ -168,7 +231,43 @@ object OverlayManager {
     }
 
     private fun refresh(context: Context) {
-        fpsText?.text = String.format(Locale.US, "%.0f FPS", fps)
+        if (fpsText != null) fpsText?.text = String.format(Locale.US, "%.0f Hz", fps)
+        if (sfText != null || low1Text != null) {
+            // 真帧率/1%Low 走 SurfaceFlinger（需要 Shizuku）→ 后台线程取，别卡主线程
+            Thread {
+                val ts = try { PerfProvider.presentTimes(context) } catch (t: Throwable) { null }
+                if (ts != null) {
+                    val sfv = sfStream.feed(ts)
+                    val l1 = sfStream.low1()
+                    handler?.post {
+                        if (sfv != null) { sfFps = sfv; sfText?.text = String.format(Locale.US, "%.1f fps", sfFps) }
+                        if (l1 > 0f) { low1 = l1; low1Text?.text = "1%L " + String.format(Locale.US, "%.1f", l1) + " fps" }
+                    }
+                }
+            }.start()
+        }
+        if (cpuText != null) {
+            Thread {
+                val cur = try { PerfProvider.cpuTimes() } catch (t: Throwable) { null }
+                val pct = PerfProvider.cpuPct(cpuPrev, cur)
+                if (cur != null) cpuPrev = cur
+                if (pct != null) handler?.post { cpuPct = pct; cpuText?.text = "CPU " + String.format(Locale.US, "%.0f%%", pct) }
+            }.start()
+        }
+        if (memText != null) {
+            val mu = PerfProvider.memUsage(context)
+            memText?.text = if (mu != null) "MEM " + String.format(Locale.US, "%.0f%%", mu) else "MEM --%"
+        }
+        if (tempText != null) {
+            val tp = PerfProvider.batteryTemp(context)
+            tempText?.text = if (tp != null) String.format(Locale.US, "%.1f°C", tp) else "--.-°C"
+        }
+        if (socText != null) {
+            Thread {
+                val st = try { PerfProvider.socTemp() } catch (t: Throwable) { null }
+                if (st != null) handler?.post { socText?.text = "SOC " + String.format(Locale.US, "%.1f°C", st) }
+            }.start()
+        }
 
         if (netText != null) {
             val rx = TrafficStats.getTotalRxBytes()
@@ -205,7 +304,7 @@ object OverlayManager {
         handler = null
         monitor?.stop()
         monitor = null
-        fpsText = null; netText = null; sigText = null
+        fpsText = null; sfText = null; low1Text = null; netText = null; sigText = null; tempText = null; socText = null; cpuText = null; memText = null
         runCatching { root?.let { v -> wm?.removeView(v) } }
         root = null; wm = null; lp = null
     }

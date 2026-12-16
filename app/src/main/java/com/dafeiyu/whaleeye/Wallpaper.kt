@@ -15,7 +15,9 @@ object Wallpaper {
 
     fun init(context: Context) {
         val p = Prefs.wallpaperPath(context)
-        path = p?.takeIf { File(it).exists() }
+        val exists = p != null && File(p).exists()
+        path = if (exists) p else null
+        WhaleLog.i("Wallpaper", "init pref=" + (p != null) + " fileExists=" + exists)
     }
 
     /** 把选中的 uri 拷到 filesDir/wallpaper.img，返回是否成功 */
@@ -37,5 +39,6 @@ object Wallpaper {
         runCatching { File(context.filesDir, "wallpaper.img").delete() }
         Prefs.setWallpaperPath(context, null)
         path = null
+        WhaleLog.i("Wallpaper", "cleared")
     }
 }

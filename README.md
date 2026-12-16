@@ -1,6 +1,6 @@
 <img src="docs/icon.png" width="96" align="left" hspace="16" vspace="4" />
 
-# 鲸眼 WhaleEye
+# WhaleEye
 
 **一眼看穿你的手机与网络。**
 
@@ -21,8 +21,8 @@
 | P2 网络 | 内网 IP / 掩码 / 网关 / DNS、公网 IPv4 与 IPv6、归属地、**VPN 隧道详情（接口/IP/DNS/分流判断）** |
 | P3 WiFi | 当前连接全字段（频段/信道/带宽/标准/加密/速率）+ 周边热点列表 |
 | P4 测速 | 下载 / 上传 / 延迟 / 抖动，带时限保护，慢网也能出结果；实时速度折线图 |
-| P5 性能 | 屏幕刷新率、SurfaceFlinger 真帧率（需 Shizuku）、电池/SOC 温度、滑动窗口统计（平均帧率 / 平均电池温度，1–180 分钟）、折线图 + 系统悬浮窗（左上角常驻） |
-| P6 设置 | 检查更新、关于、声明 |
+| P5 性能 | 屏幕刷新率、真帧率 + 1% Low（SurfaceFlinger，需 Shizuku）、CPU / 内存占用（含内存拓展，可超 100%）、电池/SOC 温度、每项独立开关（锁）、滑动窗口统计、折线图 + 系统悬浮窗 |
+| P6 设置 | 界面（透明主题 / haze 模糊 / 饱和度）、功能（低性能模式 / 震动触感 / 后台保活 / 通知栏快捷命令）、系统悬浮窗、终端（Shizuku）、主题色、壁纸、日志、语言、更新、关于、声明 |
 
 ## 下载与安装
 
@@ -46,6 +46,8 @@
 | `NEARBY_WIFI_DEVICES` + `ACCESS_FINE_LOCATION` | 读取 WiFi 频段、信道、周边热点 | WiFi 页显示引导卡片 |
 | `SYSTEM_ALERT_WINDOW` | 帧率悬浮窗 | 只能用 App 内帧率 |
 | `REQUEST_INSTALL_PACKAGES` | 应用内更新 | 需手动去浏览器下载 |
+| `POST_NOTIFICATIONS` | 后台保活通知、通知栏快捷命令 | 这两个功能不可用（其余不受影响） |
+| `FOREGROUND_SERVICE` | 后台保活（前台服务） | 后台统计与悬浮窗更容易被系统杀 |
 
 **位置权限只用于读取 WiFi 信息**（Android 系统强制要求），不采集、不上传任何位置数据。
 
@@ -118,8 +120,8 @@ speed test and performance monitoring in one place. Offline-first, no account, n
 | P2 Network | Private IP / gateway / DNS, public IPv4 & IPv6, geo, **VPN tunnel details** |
 | P3 WiFi | Current connection (band / channel / width / standard / security) + nearby APs |
 | P4 Speed | Download / upload / latency / jitter, with hard time limits; live speed curve |
-| P5 Performance | Screen refresh rate, SurfaceFlinger true FPS (needs Shizuku), battery/SOC temperature, rolling-window stats (avg FPS / avg battery temp, 1-180 min), charts + system overlay |
-| P6 Settings | Update check, about, notices |
+| P5 Performance | Screen refresh rate, true FPS + 1% Low (SurfaceFlinger, needs Shizuku), CPU / memory usage (incl. memory extension, can exceed 100%), battery/SOC temperature, per-metric toggles, rolling-window stats, charts + system overlay |
+| P6 Settings | Interface (glass / haze), features (low-perf, haptics, keep-alive, notification quick commands), overlay, terminal (Shizuku), accent, wallpaper, logs, language, updates, about, notices |
 
 ## Requirements
 

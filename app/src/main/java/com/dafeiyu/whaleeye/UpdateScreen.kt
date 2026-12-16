@@ -1,6 +1,11 @@
 package com.dafeiyu.whaleeye
 
 import android.os.Build
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,7 +72,14 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
     var ovFps by remember { mutableStateOf(Prefs.overlayFps(ovCtx)) }
     var ovNet by remember { mutableStateOf(Prefs.overlayNet(ovCtx)) }
     var ovSig by remember { mutableStateOf(Prefs.overlaySignal(ovCtx)) }
-    var ovOn by remember { mutableStateOf(OverlayManager.isShowing()) }
+    var ovLow1 by remember { mutableStateOf(Prefs.overlayLow1(ovCtx)) }
+    var ovTemp by remember { mutableStateOf(Prefs.overlayTemp(ovCtx)) }
+    var ovSoc by remember { mutableStateOf(Prefs.overlaySoc(ovCtx)) }
+    var ovSf by remember { mutableStateOf(Prefs.overlaySf(ovCtx)) }
+    var ovCpu by remember { mutableStateOf(Prefs.overlayCpu(ovCtx)) }
+    var ovMem by remember { mutableStateOf(Prefs.overlayMem(ovCtx)) }
+    var ovTwoCol by remember { mutableStateOf(Prefs.overlayTwoCol(ovCtx)) }
+    val ovOn = OverlayManager.showing
     var ovLock by remember { mutableStateOf(Prefs.overlayLocked(ovCtx)) }
     var ovAlignEnd by remember { mutableStateOf(Prefs.overlayAlignEnd(ovCtx)) }
     var logCount by remember { mutableStateOf(WhaleLog.count()) }
@@ -85,6 +98,30 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
     }
     var glassOn by remember { mutableStateOf(Prefs.glassTheme(ovCtx)) }
     var hazeOn by remember { mutableStateOf(Prefs.hazeBlur(ovCtx)) }
+    var lowPerfOn by remember { mutableStateOf(Prefs.lowPerf(ovCtx)) }
+    var hapticsOn by remember { mutableStateOf(Prefs.hapticsEnabled(ovCtx)) }
+    var keepAliveOn by remember { mutableStateOf(Prefs.keepAlive(ovCtx)) }
+    var quickCmdOn by remember { mutableStateOf(Prefs.quickCmd(ovCtx)) }
+    var pendingNotif by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) pendingNotif?.invoke()
+        pendingNotif = null
+    }
+    val overlayPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val ok = OverlayManager.canDraw(ovCtx)
+        if (ok) OverlayManager.show(ovCtx)
+        WhaleLog.i("Overlay", "perm result canDraw=" + ok + " shown=" + ovOn)
+    }
+    fun withNotifPermission(block: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= 33 && ovCtx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            pendingNotif = block
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else block()
+    }
+    var hazeSat by remember { mutableStateOf(Prefs.hazeSaturation(ovCtx).toFloat()) }
+    var satPrev by remember { mutableStateOf(hazeSat.toInt()) }
+    var satAcc by remember { mutableStateOf(0) }
+    val edgeHaptic = rememberEdgeHaptic()
     var shizukuState by remember { mutableStateOf(ShizukuHelper.state(ovCtx)) }
     // 每秒刷新一次 Shizuku 状态：服务被杀、开发者选项关掉都能及时反映
     LaunchedEffect(Unit) {
@@ -101,9 +138,10 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
         onDispose { ShizukuHelper.removeListener(l) }
     }
     var ovAlpha by remember { mutableStateOf(Prefs.overlayAlpha(ovCtx).toFloat()) }
-    var alphaEdge by remember { mutableStateOf(false) }
-    var sizeEdge by remember { mutableStateOf(false) }
     var ovSize by remember { mutableStateOf(Prefs.overlayTextSize(ovCtx).toFloat()) }
+    var alphaPrev by remember { mutableStateOf(ovAlpha.toInt()) }
+    var alphaAcc by remember { mutableStateOf(0) }
+    var sizePrev by remember { mutableStateOf(ovSize.toInt()) }
     val restartOverlay = {
         if (ovOn) { OverlayManager.hide(ovCtx); OverlayManager.show(ovCtx) }
     }
@@ -134,13 +172,16 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
         info = null
         message = ""
         apkFile = null
+        WhaleLog.i("Update", "check start (current=" + currentCode + ")")
         scope.launch {
             val r = UpdateChecker.check(url.trim())
             checking = false
             if (r == null) {
                 message = Lang.s("检查失败：地址打不开或格式不对", "Check failed: unreachable or malformed")
+                WhaleLog.i("Update", "check failed")
                 return@launch
             }
+            WhaleLog.i("Update", "remote code=" + r.versionCode + " name=" + r.versionName)
             if (r.versionCode <= currentCode) {
                 message = Lang.s("已是最新版本（远端 ", "Up to date (remote ") + r.versionName + "）"
             } else {
@@ -162,6 +203,7 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
         downloading = true
         progress = 0f
         message = Lang.s("下载中…", "Downloading...")
+        WhaleLog.i("Update", "download start " + target.versionName)
         scope.launch {
             val dir = File(context.cacheDir, "updates")
             dir.mkdirs()
@@ -171,6 +213,7 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
             if (!ok) {
                 downloading = false
                 message = Lang.s("下载失败", "Download failed")
+                WhaleLog.i("Update", "download failed")
                 return@launch
             }
             val digest = withContext(Dispatchers.IO) { UpdateChecker.sha256(dest) }
@@ -178,10 +221,12 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
             if (target.sha256.isNotBlank() && digest != target.sha256) {
                 dest.delete()
                 message = Lang.s("SHA-256 校验不通过，已删除文件", "SHA-256 mismatch, file deleted")
+                WhaleLog.i("Update", "sha256 mismatch, deleted")
                 return@launch
             }
             apkFile = dest
             message = Lang.s("下载完成并通过校验", "Downloaded and verified")
+            WhaleLog.i("Update", "download verified sha=" + digest.take(12))
         }
     }
 
@@ -189,17 +234,20 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
         val f = apkFile ?: return
         if (!UpdateInstaller.canInstall(context)) {
             message = Lang.s("需要先允许「安装未知应用」，已跳转设置", "Allow unknown-app installs first; opened Settings")
+            WhaleLog.i("Update", "install permission needed")
             UpdateInstaller.openInstallSettings(context)
             return
         }
-        if (!UpdateInstaller.install(context, f)) {
+        val ok = UpdateInstaller.install(context, f)
+        WhaleLog.i("Update", "install launch " + (if (ok) "ok" else "failed"))
+        if (!ok) {
             message = Lang.s("拉起安装器失败", "Failed to launch installer")
         }
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 40.dp),
+        modifier = Modifier.fillMaxSize().nestedScroll(edgeHaptic),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp + scrollPadTopDp.dp, bottom = 40.dp + scrollPadBottomDp.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item { ScreenHeader(Lang.s("P6 · 设置与更新", "P6 · Settings")) }
@@ -226,7 +274,32 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
                 ) {
                     Text(Lang.s("总开关", "Master switch"), fontSize = 13.sp, color = textMain())
                     Switch(colors = whaleSwitchColors(), checked = ovOn, onCheckedChange = { on ->
-                        if (on) { ovOn = OverlayManager.show(ovCtx) } else { OverlayManager.hide(ovCtx); ovOn = false }
+                        if (on) {
+                            if (!OverlayManager.canDraw(ovCtx)) {
+                                // 没授「显示在其他应用上层」→ 拉起系统授权页
+                                WhaleLog.i("Overlay", "request overlay permission")
+                                try {
+                                    overlayPermLauncher.launch(
+                                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ovCtx.packageName))
+                                    )
+                                } catch (e: Throwable) { }
+                            } else {
+                                OverlayManager.show(ovCtx)
+                            }
+                        } else {
+                            OverlayManager.hide(ovCtx)
+                        }
+                        WhaleLog.i("Overlay", "master -> " + ovOn)
+                    })
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(Lang.s("刷新率", "Refresh rate"), fontSize = 13.sp, color = textMain())
+                    Switch(colors = whaleSwitchColors(), checked = ovFps, onCheckedChange = { v ->
+                        ovFps = v; Prefs.setOverlayFps(ovCtx, v); restartOverlay(); WhaleLog.i("Overlay", "refreshrate -> " + v)
                     })
                 }
                 Row(
@@ -235,8 +308,8 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(Lang.s("帧率", "FPS"), fontSize = 13.sp, color = textMain())
-                    Switch(colors = whaleSwitchColors(), checked = ovFps, onCheckedChange = { v ->
-                        ovFps = v; Prefs.setOverlayFps(ovCtx, v); restartOverlay()
+                    Switch(colors = whaleSwitchColors(), checked = ovSf, onCheckedChange = { v ->
+                        ovSf = v; Prefs.setOverlaySf(ovCtx, v); restartOverlay(); WhaleLog.i("Overlay", "sfFps -> " + v)
                     })
                 }
                 Row(
@@ -246,7 +319,7 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
                 ) {
                     Text(Lang.s("网速", "Speed"), fontSize = 13.sp, color = textMain())
                     Switch(colors = whaleSwitchColors(), checked = ovNet, onCheckedChange = { v ->
-                        ovNet = v; Prefs.setOverlayNet(ovCtx, v); restartOverlay()
+                        ovNet = v; Prefs.setOverlayNet(ovCtx, v); restartOverlay(); WhaleLog.i("Overlay", "net -> " + v)
                     })
                 }
                 Row(
@@ -256,7 +329,81 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
                 ) {
                     Text(Lang.s("信号强度", "Signal"), fontSize = 13.sp, color = textMain())
                     Switch(colors = whaleSwitchColors(), checked = ovSig, onCheckedChange = { v ->
-                        ovSig = v; Prefs.setOverlaySignal(ovCtx, v); restartOverlay()
+                        ovSig = v; Prefs.setOverlaySignal(ovCtx, v); restartOverlay(); WhaleLog.i("Overlay", "signal -> " + v)
+                    })
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(Lang.s("1% Low 帧率", "1% Low FPS"), fontSize = 13.sp, color = textMain())
+                    Switch(colors = whaleSwitchColors(), checked = ovLow1, onCheckedChange = { v ->
+                        ovLow1 = v; Prefs.setOverlayLow1(ovCtx, v); restartOverlay(); WhaleLog.i("Overlay", "low1 -> " + v)
+                    })
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(Lang.s("温度（电池）", "Temperature"), fontSize = 13.sp, color = textMain())
+                    Switch(colors = whaleSwitchColors(), checked = ovTemp, onCheckedChange = { v ->
+                        ovTemp = v; Prefs.setOverlayTemp(ovCtx, v); restartOverlay(); WhaleLog.i("Overlay", "temp -> " + v)
+                    })
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(Lang.s("SOC 温度", "SOC temperature"), fontSize = 13.sp, color = textMain())
+                        Text(
+                            Lang.s("SoC 传感器温度（需要 Shizuku）", "SoC sensor temperature (needs Shizuku)"),
+                            fontSize = 10.sp,
+                            color = Color(0xFF7C87A0)
+                        )
+                    }
+                    Switch(colors = whaleSwitchColors(), checked = ovSoc, onCheckedChange = { v ->
+                        ovSoc = v; Prefs.setOverlaySoc(ovCtx, v); restartOverlay(); WhaleLog.i("Overlay", "socTemp -> " + v)
+                    })
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(Lang.s("CPU 占用", "CPU usage"), fontSize = 13.sp, color = textMain())
+                    Switch(colors = whaleSwitchColors(), checked = ovCpu, onCheckedChange = { v ->
+                        ovCpu = v; Prefs.setOverlayCpu(ovCtx, v); restartOverlay(); WhaleLog.i("Overlay", "cpu -> " + v)
+                    })
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(Lang.s("内存占用", "Memory usage"), fontSize = 13.sp, color = textMain())
+                    Switch(colors = whaleSwitchColors(), checked = ovMem, onCheckedChange = { v ->
+                        ovMem = v; Prefs.setOverlayMem(ovCtx, v); restartOverlay(); WhaleLog.i("Overlay", "mem -> " + v)
+                    })
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(Lang.s("双列排版", "Two columns"), fontSize = 13.sp, color = textMain())
+                        Text(
+                            Lang.s("显示项多时两列并排，更紧凑", "Pairs items into two columns when several are on"),
+                            fontSize = 10.sp,
+                            color = Color(0xFF7C87A0)
+                        )
+                    }
+                    Switch(colors = whaleSwitchColors(), checked = ovTwoCol, onCheckedChange = { v ->
+                        ovTwoCol = v; Prefs.setOverlayTwoCol(ovCtx, v); restartOverlay(); WhaleLog.i("Overlay", "twoCol -> " + v)
                     })
                 }
                 Row(
@@ -266,7 +413,7 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
                 ) {
                     Text(Lang.s("锁定位置", "Lock position"), fontSize = 13.sp, color = textMain())
                     Switch(colors = whaleSwitchColors(), checked = ovLock, onCheckedChange = { v ->
-                        ovLock = v; Prefs.setOverlayLocked(ovCtx, v); restartOverlay()
+                        ovLock = v; Prefs.setOverlayLocked(ovCtx, v); restartOverlay(); WhaleLog.i("Overlay", "lock -> " + v)
                     })
                 }
                 Row(
@@ -283,25 +430,42 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
                         )
                     }
                     Switch(colors = whaleSwitchColors(), checked = ovAlignEnd, onCheckedChange = { v ->
-                        ovAlignEnd = v; Prefs.setOverlayAlignEnd(ovCtx, v); restartOverlay()
+                        ovAlignEnd = v; Prefs.setOverlayAlignEnd(ovCtx, v); restartOverlay(); WhaleLog.i("Overlay", "alignEnd -> " + v)
                     })
                 }
                 Text(Lang.s("背景不透明度 ", "Opacity ") + ovAlpha.toInt() + "%", fontSize = 12.sp, color = textMain(), modifier = Modifier.padding(top = 10.dp))
                 Slider(
                     value = ovAlpha,
-                    onValueChange = { v -> val atEdge = v <= 0f || v >= 100f; if (atEdge && !alphaEdge) Haptics.edge(); alphaEdge = atEdge; ovAlpha = v; Prefs.setOverlayAlpha(ovCtx, v.toInt()) },
-                    onValueChangeFinished = { restartOverlay() },
-                    valueRange = 0f..100f
+                    onValueChange = { v ->
+                        val iv = v.toInt()
+                        if (iv != alphaPrev) {
+                            alphaAcc += iv - alphaPrev
+                            alphaPrev = iv
+                            if (alphaAcc >= 10) { alphaAcc = 0; Haptics.tick() }
+                            else if (alphaAcc <= -10) { alphaAcc = 0; Haptics.tick() }
+                        }
+                        ovAlpha = v
+                        Prefs.setOverlayAlpha(ovCtx, iv)
+                    },
+                    onValueChangeFinished = { alphaAcc = 0; restartOverlay(); WhaleLog.i("Overlay", "alpha -> " + ovAlpha.toInt()) },
+                    valueRange = 0f..100f,
+                    colors = whaleSliderColors()
                 )
                 Text(Lang.s("文字大小 ", "Text size ") + ovSize.toInt() + "sp", fontSize = 12.sp, color = textMain())
                 Slider(
                     value = ovSize,
-                    onValueChange = { v -> val atEdge = v <= 10f || v >= 20f; if (atEdge && !sizeEdge) Haptics.edge(); sizeEdge = atEdge; ovSize = v; Prefs.setOverlayTextSize(ovCtx, v.toInt()) },
-                    onValueChangeFinished = { restartOverlay() },
-                    valueRange = 10f..20f
+                    onValueChange = { v ->
+                        val iv = v.toInt()
+                        if (iv != sizePrev) { sizePrev = iv; Haptics.tick() }
+                        ovSize = v
+                        Prefs.setOverlayTextSize(ovCtx, iv)
+                    },
+                    onValueChangeFinished = { restartOverlay(); WhaleLog.i("Overlay", "size -> " + ovSize.toInt()) },
+                    valueRange = 10f..20f,
+                    colors = whaleSliderColors()
                 )
                 Button(
-                    onClick = { Haptics.tap(); OverlayManager.resetPosition(ovCtx) },
+                    onClick = { Haptics.tap(); OverlayManager.resetPosition(ovCtx); WhaleLog.i("Overlay", "position reset") },
                     modifier = Modifier.padding(top = 10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = secondaryBtnColor())
                 ) {
@@ -311,59 +475,173 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
         }
         item { GroupTitle(Lang.s("界面", "Interface")) }
         item {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .cardBg(RoundedCornerShape(16.dp))
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(14.dp)
             ) {
-                Text(Lang.s("页签显示在下方", "Tabs at bottom"), fontSize = 13.sp, color = textMain())
-                Switch(colors = whaleSwitchColors(), checked = tabBottom, onCheckedChange = { onTabBottomChange(it) })
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .cardBg(RoundedCornerShape(16.dp))
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text(Lang.s("透明主题", "Transparent theme"), fontSize = 13.sp, color = textMain())
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(Lang.s("页签显示在下方", "Tabs at bottom"), fontSize = 13.sp, color = textMain())
+                    Switch(colors = whaleSwitchColors(), checked = tabBottom, onCheckedChange = { WhaleLog.i("Settings", "tabBottom -> " + it); onTabBottomChange(it) })
                 }
-                Switch(colors = whaleSwitchColors(), checked = glassOn, enabled = !hazeOn, onCheckedChange = { v ->
-                    glassOn = v; Prefs.setGlassTheme(ovCtx, v); glassThemeState = v; WhaleLog.i("Theme", "glass -> " + v)
-                })
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .cardBg(RoundedCornerShape(16.dp))
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text(Lang.s("haze 模糊（beta）", "haze blur (beta)"), fontSize = 13.sp, color = textMain())
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(Lang.s("透明主题", "Transparent theme"), fontSize = 13.sp, color = textMain())
+                    Switch(colors = whaleSwitchColors(), checked = glassOn, enabled = !hazeOn, onCheckedChange = { v ->
+                        glassOn = v; Prefs.setGlassTheme(ovCtx, v); glassThemeState = v; WhaleLog.i("Theme", "glass -> " + v)
+                    })
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(Lang.s("haze 模糊（beta）", "haze blur (beta)"), fontSize = 13.sp, color = textMain())
+                        Text(
+                            Lang.s("仅推荐 Android 12+ 开启", "Recommended only on Android 12+"),
+                            fontSize = 10.sp,
+                            color = Color(0xFF7C87A0)
+                        )
+                    }
+                    val canHaze = android.os.Build.VERSION.SDK_INT >= 31
+                    Switch(colors = whaleSwitchColors(), checked = hazeOn && canHaze, enabled = canHaze, onCheckedChange = { v ->
+                        hazeOn = v; Prefs.setHazeBlur(ovCtx, v); hazeBlurState = v; WhaleLog.i("Theme", "haze -> " + v)
+                    })
+                }
+                if (hazeOn) {
+                    Text(Lang.s("haze 饱和度 ", "haze saturation ") + hazeSat.toInt() + "%", fontSize = 12.sp, color = textMain(), modifier = Modifier.padding(top = 10.dp))
+                    Slider(
+                        value = hazeSat,
+                        onValueChange = { v ->
+                            val iv = v.toInt()
+                            if (iv != satPrev) {
+                                satAcc += iv - satPrev
+                                satPrev = iv
+                                if (satAcc >= 10) { satAcc = 0; Haptics.tick() }
+                                else if (satAcc <= -10) { satAcc = 0; Haptics.tick() }
+                            }
+                            hazeSat = v
+                            hazeSatState = iv
+                            Prefs.setHazeSaturation(ovCtx, iv)
+                        },
+                        onValueChangeFinished = { satAcc = 0; WhaleLog.i("Theme", "hazeSat -> " + hazeSat.toInt()) },
+                        valueRange = 100f..200f,
+                        colors = whaleSliderColors()
+                    )
                     Text(
-                        Lang.s("仅推荐 Android 12+ 开启", "Recommended only on Android 12+"),
+                        Lang.s("给壁纸源叠饱和度（ColorMatrix），模糊玻璃采样到的颜色更艳", "Saturation ColorMatrix on the wallpaper source; the blurred glass picks it up"),
                         fontSize = 10.sp,
                         color = Color(0xFF7C87A0)
                     )
                 }
-                val canHaze = android.os.Build.VERSION.SDK_INT >= 31
-                Switch(colors = whaleSwitchColors(), checked = hazeOn && canHaze, enabled = canHaze, onCheckedChange = { v ->
-                    hazeOn = v; Prefs.setHazeBlur(ovCtx, v); hazeBlurState = v; WhaleLog.i("Theme", "haze -> " + v)
-                })
             }
         }
-
+        item { GroupTitle(Lang.s("功能", "Features")) }
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .cardBg(RoundedCornerShape(16.dp))
+                    .padding(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(Lang.s("低性能模式", "Low performance mode"), fontSize = 13.sp, color = textMain())
+                        Text(
+                            Lang.s("开启：离开页面立即释放占用（不保留状态、不后台统计）；关闭：保留页面状态并在后台继续统计", "On: release a page once you leave it. Off: keep page state and stats in background"),
+                            fontSize = 10.sp,
+                            color = Color(0xFF7C87A0)
+                        )
+                    }
+                    Switch(colors = whaleSwitchColors(), checked = lowPerfOn, onCheckedChange = { v ->
+                        lowPerfOn = v
+                        Prefs.setLowPerf(ovCtx, v)
+                        lowPerfState = v
+                        PerfStats.onSettingsChanged()
+                        WhaleLog.i("Settings", "lowPerf -> " + v)
+                    })
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(Lang.s("震动触感", "Haptic feedback"), fontSize = 13.sp, color = textMain())
+                        Text(
+                            Lang.s("关闭即完全停用点击/滑块触感（仅线性马达生效，转子马达本来就不震）", "Turn off to disable all tap/slider haptics (linear motors only)"),
+                            fontSize = 10.sp,
+                            color = Color(0xFF7C87A0)
+                        )
+                    }
+                    Switch(colors = whaleSwitchColors(), checked = hapticsOn, onCheckedChange = { v ->
+                        hapticsOn = v
+                        Prefs.setHapticsEnabled(ovCtx, v)
+                        WhaleLog.i("Haptics", "enabled -> " + v)
+                        if (v) Haptics.tap()
+                    })
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(Lang.s("后台保活", "Background keep-alive"), fontSize = 13.sp, color = textMain())
+                        Text(
+                            Lang.s("前台服务常驻一条静默通知，进程不容易被系统杀；后台统计和悬浮窗更稳", "A low-priority foreground service keeps the process alive for background stats and overlay"),
+                            fontSize = 10.sp,
+                            color = Color(0xFF7C87A0)
+                        )
+                    }
+                    Switch(colors = whaleSwitchColors(), checked = keepAliveOn, onCheckedChange = { v ->
+                        if (!v) {
+                            keepAliveOn = false; Prefs.setKeepAlive(ovCtx, false); KeepAliveService.sync(ovCtx)
+                            WhaleLog.i("KeepAlive", "off")
+                        } else withNotifPermission {
+                            keepAliveOn = true; Prefs.setKeepAlive(ovCtx, true); KeepAliveService.sync(ovCtx)
+                            WhaleLog.i("KeepAlive", "on")
+                        }
+                    })
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(Lang.s("通知栏快捷命令", "Notification quick commands"), fontSize = 13.sp, color = textMain())
+                        Text(
+                            Lang.s("下拉通知栏点「输入命令」直接跑 shell（Shizuku），结果写回通知", "Type a shell command right from the notification shade; the output is written back"),
+                            fontSize = 10.sp,
+                            color = Color(0xFF7C87A0)
+                        )
+                    }
+                    Switch(colors = whaleSwitchColors(), checked = quickCmdOn, onCheckedChange = { v ->
+                        if (!v) {
+                            quickCmdOn = false; Prefs.setQuickCmd(ovCtx, false); QuickCmdNotify.sync(ovCtx)
+                            WhaleLog.i("QuickCmd", "off")
+                        } else withNotifPermission {
+                            quickCmdOn = true; Prefs.setQuickCmd(ovCtx, true); QuickCmdNotify.sync(ovCtx)
+                            WhaleLog.i("QuickCmd", "on")
+                        }
+                    })
+                }
+            }
+        }
         item { GroupTitle(Lang.s("终端权限（Shizuku）", "Terminal permission (Shizuku)")) }
         item {
             Column(
@@ -469,12 +747,12 @@ fun UpdateScreen(tabBottom: Boolean = false, onTabBottomChange: (Boolean) -> Uni
                     .padding(14.dp)
             ) {
                 Text(
-                    "共 " + logCount + " 条（最多保留 500 条）",
+                    Lang.s("共 ", "Total ") + logCount + Lang.s(" 条（最多保留 500 条）", " entries (max 500)"),
                     fontSize = 12.sp,
                     color = Color(0xFF7C87A0)
                 )
                 Text(
-                    Lang.s("记录启动、页面切换、命令执行、Shizuku、主题等状态", "Records startup, tab switch, commands, Shizuku, theme"),
+                    Lang.s("记录启动、切页、主题/壁纸/语言/开关、测速、更新、终端命令等", "Records startup, tabs, theme, wallpaper, language, switches, speed, updates, commands"),
                     fontSize = 11.sp,
                     color = Color(0xFF7C87A0),
                     modifier = Modifier.padding(top = 4.dp)

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">鲸眼</string>
+    <string name="app_name">WhaleEye</string>
     <!-- generated-labels -->
     <string name="t_yes">是</string>
     <string name="t_no">否</string>
@@ -72,7 +72,7 @@
     <string name="t_via_vpn_egress">经 VPN 出口</string>
     <string name="t_direct_app_not_on_vpn">直连（本应用未走 VPN）</string>
     <string name="t_not_specified">未声明</string>
-    <string name="t_whaleeye">鲸眼 WhaleEye</string>
+    <string name="t_whaleeye">WhaleEye</string>
     <string name="t_version">当前版本</string>
     <string name="t_version_2">版本</string>
     <string name="t_min_requirement">最低要求</string>
